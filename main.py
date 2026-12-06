@@ -1,4 +1,6 @@
 from pathlib import Path
+import parser
+import json
 from fastapi import FastAPI, Request, HTTPException, status # to create a fastapi app and to handle requests
 from fastapi.exceptions import RequestValidationError #handle validation errors
 from fastapi.responses import JSONResponse # to handle JSON response
@@ -8,26 +10,32 @@ from fastapi.templating import Jinja2Templates # to use jinja2 to handle html re
 from starlette.exceptions import HTTPException as StarletteHTTPException #FastAPI is based on Starlette for error handling
 
 app = FastAPI()
+app.mount("/files", StaticFiles(directory="papers"), name="files")
 
-papers_folder = Path("papers")
+PAPERS_FOLDER = Path("papers")
+JSON_PATH = Path("arxiv_info_paper.json")
 
-# app.mount("/papers", StaticFiles(directory="papers"), name="papers") 
+
+def get_papers() -> dict:
+    if JSON_PATH.exists() and JSON_PATH.stat().st_size > 0:
+        archivio = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+    else:
+        archivio = {}
+
+    trovati_su_disco = {f.stem.partition("v")[0] for f in PAPERS_FOLDER.glob("*.pdf")}
+    da_scaricare = trovati_su_disco - archivio.keys()
+
+    if da_scaricare:
+        parser.parse_arxiv(",".join(sorted(da_scaricare)), str(JSON_PATH))
+        archivio = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+
+    return archivio
 
 
-papers = [
-    {
-        "id": paper.stem,
-    }
-    for paper in sorted(papers_folder.glob("*.pdf"))
-]
-print(papers)
-
-@app.get("/") #, include_in_schema=False) 
-@app.get("/papers") #, include_in_schema=False) 
+@app.get("/")
+@app.get("/papers")
 def home():
-    return papers
-
-
+    return get_papers()
 
 
 
