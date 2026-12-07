@@ -10,11 +10,12 @@ from fastapi.templating import Jinja2Templates # to use jinja2 to handle html re
 from starlette.exceptions import HTTPException as StarletteHTTPException #FastAPI is based on Starlette for error handling
 
 app = FastAPI()
-app.mount("/files", StaticFiles(directory="papers"), name="files")
 
-PAPERS_FOLDER = Path("papers")
-JSON_PATH = Path("arxiv_info_paper.json")
+BASE_DIR = Path(__file__).resolve().parent
+PAPERS_FOLDER = BASE_DIR / "papers"
+JSON_PATH = BASE_DIR / "arxiv_info_paper.json"
 
+app.mount("/files", StaticFiles(directory=str(PAPERS_FOLDER)), name="files")
 
 def get_papers() -> dict:
     if JSON_PATH.exists() and JSON_PATH.stat().st_size > 0:
@@ -39,83 +40,17 @@ def home():
 
 
 
+@app.get("/papers/{paper_id}") 
+def paper_page(paper_id: str):
+    base_id = paper_id.partition("v")[0]
+    archivio = get_papers()
+    if base_id in archivio:
+        return archivio[base_id]
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paper not found")
 
-
-# templates = Jinja2Templates(directory="templates")
-
-
-# using_html_response = True
-# using_jinja2_templates = not using_html_response
-
-# if using_html_response:
-#     #decorator to define a route for the root endpoint
-#     @app.get("/", response_class=HTMLResponse, include_in_schema=False) #to hide the directory from the docs we can use include_in_schema=False
-#     @app.get("/papers", response_class=HTMLResponse, include_in_schema=False) #we want to return html response for this endpoint as well we can stack decorators to def
-#     def home(request: Request):
-#         return f"<h1>{papers[0]['title']}</h1>"
-
-# elif using_jinja2_templates:
-#     @app.get("/", include_in_schema=False, name="home")
-#     @app.get("/papers", include_in_schema=False, name="papers")
-#     def home(request: Request):
-#         return templates.TemplateResponse(request, "home.html", {"papers": papers, "title": "Home"})
-
-
-# @app.get("/api/papers") #this will consume the API
-# def get_papers():
-#     return papers
-
-# @app.get("/papers/{paper_id}", include_in_schema = False) #fronted for people looking into the site
-# def paper_page(request: Request, paper_id: int):
-#     for paper in papers:
-#         if paper.get("id")== paper_id:
-#             title = paper['title'][:50]
-#             return templates.TemplateResponse(request, "paper.html", {"paper": paper, "title": title})
-#     # return {"error": {"post not found"}} #because otherwise we would get code 200 which means "OK" but it's not
-#     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paper not found")
-
-
-# @app.exception_handler(StarletteHTTPException)
-# def general_http_exception_handler(request: Request, exception: StarletteHTTPException):
-#     message = (
-#         exception.detail
-#         if exception.detail
-#         else "An error occurred. Please check your request and try again."
-#     )
-
-#     if request.url.path.startswith("/api"):
-#         return JSONResponse(
-#             status_code=exception.status_code,
-#             content={"detail": message},
-#         )
-
-#     return templates.TemplateResponse(
-#         request,
-#         "error.html",
-#         {
-#             "status_code": exception.status_code,
-#             "title": exception.status_code,
-#             "message": message,
-#         },
-#         status_code=exception.status_code,
-#     )
-
-
-# @app.exception_handler(RequestValidationError)
-# def validation_exception_handler(request: Request, exception: RequestValidationError):
-#     if request.url.path.startswith("/api"):
-#         return JSONResponse(
-#             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-#             content={"detail": exception.errors()},
-#         )
-
-#     return templates.TemplateResponse(
-#         request,
-#         "error.html",
-#         {
-#             "status_code": status.HTTP_422_UNPROCESSABLE_CONTENT,
-#             "title": status.HTTP_422_UNPROCESSABLE_CONTENT,
-#             "message": "Invalid request. Please check your input and try again.",
-#         },
-#         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-#     )
+@app.exception_handler(StarletteHTTPException)
+def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error": exc.detail, "path": request.url.path},
+    )
