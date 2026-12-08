@@ -1,5 +1,6 @@
 from pathlib import Path
-import parser
+import arxiv_parser
+from schemas import PaperResponse #importa lo schema Pydantic per validare l'output JSON
 import json
 from fastapi import FastAPI, Request, HTTPException, status # to create a fastapi app and to handle requests
 from fastapi.exceptions import RequestValidationError #handle validation errors
@@ -27,22 +28,21 @@ def get_papers() -> dict:
     da_scaricare = trovati_su_disco - archivio.keys()
 
     if da_scaricare:
-        parser.parse_arxiv(",".join(sorted(da_scaricare)), str(JSON_PATH))
+        arxiv_parser.parse_arxiv(",".join(sorted(da_scaricare)), str(JSON_PATH))
         archivio = json.loads(JSON_PATH.read_text(encoding="utf-8"))
 
     return archivio
 
 
-@app.get("/")
-@app.get("/papers")
+@app.get("/", response_model=dict[str, PaperResponse])
+@app.get("/papers", response_model=dict[str, PaperResponse])
 def home():
     return get_papers()
 
 
-
-@app.get("/papers/{paper_id}") 
+@app.get("/papers/{paper_id}", response_model=PaperResponse) 
 def paper_page(paper_id: str):
-    base_id = paper_id.partition("v")[0]
+    base_id = paper_id.partition("v")[0] #Normalizza l'ID (es. "2405.11302v3" -> "2405.11302") per trovare la chiave nel dizionario
     archivio = get_papers()
     if base_id in archivio:
         return archivio[base_id]
