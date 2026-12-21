@@ -7,7 +7,7 @@ class PaperResponse(BaseModel):
     authors: list[str]
     abstract: str
     published: str
-    category: str
+    category: str | None = None
     journal: str | None = None
     doi: str | None = None
     pdf_url: str
