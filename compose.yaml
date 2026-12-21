@@ -1,0 +1,10 @@
+services:
+  api:
+    build: .
+    container_name: channeling-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./papers:/app/papers
+      - ./data:/app/data
+      - ./arxiv_info_paper.json:/app/arxiv_info_paper.json

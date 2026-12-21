@@ -28,19 +28,34 @@ undulator period) are scattered across many papers and slow to compare.
 | GET | `/files/{filename}` | A local PDF from `papers/` |
 
 ### Run locally
+Put the arXiv PDFs in `papers/`, named `<arxiv_id>v<version>.pdf`, then:
 ```bash
-pip install "fastapi[standard]"
-# put arXiv PDFs in papers/, named <arxiv_id>v<version>.pdf
-fastapi dev main.py
+uv sync
+uv run fastapi dev main.py
 ```
 Interactive docs at http://127.0.0.1:8000/docs
+
+### Run with Docker
+```bash
+docker compose up --build
+```
+The API listens on http://127.0.0.1:8000. `papers/`, `data/` and
+`arxiv_info_paper.json` are mounted from the host, so they survive a rebuild.
+
+### First retrieval test
+`rag/test_first_paper.py` is an experiment on a single paper, not part of the API yet:
+PDF to Markdown, chunks split by section, BGE-M3 embeddings, top 5 chunks by cosine similarity.
+Embeddings, chunks and a score plot are saved in `data/`.
+```bash
+uv run python rag/test_first_paper.py
+```
 
 ## Roadmap
 - [x] Fetch and catalogue paper metadata from arXiv
 - [x] `GET /papers/{id}` with 404 for unknown papers
 - [x] Response validation with Pydantic
 - [ ] REST API (FastAPI) with PostgreSQL
-- [ ] Docker Compose setup
+- [x] Docker Compose setup
 - [ ] Parameter extraction with an LLM
 - [ ] Question answering with citations (RAG)
 - [ ] Evaluation on a hand-labelled question set
